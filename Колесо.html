@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Колесо Фортуны - Цвета</title>
+    <style>
+        body {
+            background-color: #1a1a2e;
+            color: white;
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        .game-container {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        canvas {
+            border-radius: 50%;
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.3);
+            border: 4px solid #ffd700;
+            margin-bottom: 20px;
+            background: #1a1a2e;
+        }
+        .pointer {
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 20px solid transparent;
+            border-right: 20px solid transparent;
+            border-top: 40px solid #ffd700;
+            z-index: 10;
+            filter: drop-shadow(0 4px 2px rgba(0,0,0,0.5));
+        }
+        button {
+            padding: 15px 40px;
+            font-size: 22px;
+            font-weight: bold;
+            background: linear-gradient(135deg, #ffd700, #ff8c00);
+            color: #1a1a2e;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: transform 0.1s, box-shadow 0.2s;
+            box-shadow: 0 4px 15px rgba(255, 215, 0, 0.4);
+            text-transform: uppercase;
+        }
+        button:hover { transform: scale(1.05); }
+        button:active { transform: scale(0.95); }
+        button:disabled { background: #555; cursor: not-allowed; color: #aaa; }
+        #result {
+            margin-top: 25px;
+            font-size: 24px;
+            text-align: center;
+            font-weight: bold;
+            min-height: 100px;
+            padding: 15px 25px;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 10px;
+            border: 1px solid rgba(255, 215, 0, 0.3);
+            max-width: 80vw;
+        }
+        .taste-name {
+            font-size: 28px;
+            margin: 8px 0;
+            color: #ffd700;
+            text-shadow: 0 0 10px rgba(255, 215, 0, 0.3);
+        }
+        .color-label {
+            font-size: 18px;
+            color: #aaa;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Крути удачу!</h1>
+    
+    <div class="game-container">
+        <div class="pointer"></div>
+        <canvas id="wheel" width="400" height="400"></canvas>
+    </div>
+    
+    <button id="spinBtn" onclick="spinWheel()">КРУТИТЬ</button>
+    <div id="result">Нажмите кнопку, чтобы узнать цвет</div>
+
+    <script>
+        const canvas = document.getElementById('wheel');
+        const ctx = canvas.getContext('2d');
+        const resultDiv = document.getElementById('result');
+        const spinBtn = document.getElementById('spinBtn');
+        
+        const centerX = 200;
+        const centerY = 200;
+        const radius = 180;
+
+        // 5 цветов с коробки и их пары вкусов
+        const colorPairs = [
+            { 
+                color: "#F57C00", // Оранжевый
+                name: "Оранжевый",
+                tastes: ["Апельсин", "Тухлое яйцо"]
+            },
+            { 
+                color: "#FDD835", // Желтый
+                name: "Желтый",
+                tastes: ["Лимон", "Собачья еда"]
+            },
+            { 
+                color: "#D32F2F", // Красный
+                name: "Красный",
+                tastes: ["Вишня", "Горчица"]
+            },
+            { 
+                color: "#5D4037", // Коричневый
+                name: "Коричневый",
+                tastes: ["Кола", "Чеснок"]
+            },
+            { 
+                color: "#4CAF50", // Зеленый
+                name: "Зеленый",
+                tastes: ["Яблоко", "Вонючие носки"]
+            }
+        ];
+
+        const numSectors = colorPairs.length;
+        const anglePerSector = (2 * Math.PI) / numSectors;
+        let currentRotation = 0;
+        let isSpinning = false;
+        let pendingPair = null;
+
+        function drawWheel(rotation = 0) {
+            ctx.clearRect(0, 0, 400, 400);
+            
+            for (let i = 0; i < numSectors; i++) {
+                const startAngle = i * anglePerSector + rotation;
+                const endAngle = (i + 1) * anglePerSector + rotation;
+
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                ctx.arc(centerX, centerY, radius, startAngle, endAngle);
+                ctx.fillStyle = colorPairs[i].color;
+                ctx.fill();
+                ctx.strokeStyle = "#1a1a2e";
+                ctx.lineWidth = 3;
+                ctx.stroke();
+            }
+
+            // Центр
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 30, 0, 2 * Math.PI);
+            ctx.fillStyle = "#1a1a2e";
+            ctx.fill();
+            ctx.strokeStyle = "#ffd700";
+            ctx.lineWidth = 4;
+            ctx.stroke();
+            
+            ctx.fillStyle = "#ffd700";
+            ctx.font = "bold 14px Arial";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("JELLY", centerX, centerY - 8);
+            ctx.fillText("BEAN", centerX, centerY + 8);
+        }
+
+        function spinWheel() {
+            if (isSpinning) return;
+            isSpinning = true;
+            spinBtn.disabled = true;
+            resultDiv.innerHTML = "Крутим...";
+            pendingPair = null;
+
+            const randomAngle = Math.random() * 2 * Math.PI;
+            const totalSpin = 5 * 2 * Math.PI + randomAngle;
+            const duration = 4000;
+            const startTime = performance.now();
+            const startRotation = currentRotation;
+
+            function animate(currentTime) {
+                const elapsed = currentTime - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const easeOut = 1 - Math.pow(1 - progress, 3);
+                currentRotation = startRotation + totalSpin * easeOut;
+
+                drawWheel(currentRotation);
+
+                if (progress < 1) {
+                    requestAnimationFrame(animate);
+                } else {
+                    isSpinning = false;
+                    determineResult(currentRotation);
+                }
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        function determineResult(rotation) {
+            const normalizedRotation = rotation % (2 * Math.PI);
+            const pointerAngle = (1.5 * Math.PI - normalizedRotation + 2 * Math.PI) % (2 * Math.PI);
+            const sectorIndex = Math.floor(pointerAngle / anglePerSector);
+            const selectedPair = colorPairs[sectorIndex];
+
+            pendingPair = selectedPair;
+
+            // Показываем цвет и кнопку "Узнать вкус"
+            resultDiv.innerHTML = `
+                <div class="color-label">Вам выпал цвет:</div>
+                <div style="font-size: 32px; margin: 5px 0; color: ${selectedPair.color}; text-shadow: 0 0 10px ${selectedPair.color};">${selectedPair.name}</div>
+                <button id="revealBtn" onclick="revealTaste()" style="margin-top: 10px; padding: 10px 20px; font-size: 18px; background: #e94560; color: white; border: none; border-radius: 5px; cursor: pointer;">УЗНАТЬ ВКУС</button>
+            `;
+            spinBtn.disabled = false;
+        }
+
+        function revealTaste() {
+            if (!pendingPair) return;
+
+            // Показываем оба вкуса из пары без пометок
+            resultDiv.innerHTML = `
+                <div class="color-label">Выпал цвет: ${pendingPair.name}</div>
+                <div class="taste-name">${pendingPair.tastes[0]}</div>
+                <div style="font-size: 20px; color: #aaa; margin: 5px 0;">или</div>
+                <div class="taste-name">${pendingPair.tastes[1]}</div>
+                <div style="font-size: 14px; color: #666; margin-top: 15px;">(Нажмите «КРУТИТЬ СНОВА», чтобы сыграть ещё)</div>
+            `;
+            spinBtn.innerText = "КРУТИТЬ СНОВА";
+            pendingPair = null;
+        }
+
+        drawWheel(0);
+    </script>
+</body>
+</html>
